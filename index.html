@@ -53,6 +53,12 @@ textarea{width:100%;min-height:90px;font:16px/1.4 "Fira Sans",system-ui,sans-ser
 output{font:600 30px/1.1 "Fira Sans Condensed",sans-serif;color:var(--acc)}
 @media(min-width:900px){body{grid-template-columns:minmax(280px,1fr) minmax(0,3fr)}aside{display:block}#view{padding:24px}#keys{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:max(24px,calc(50% - 420px))}}
 @media(prefers-reduced-motion:reduce){.flow{animation:none}}
+/* одна зона прокрутки: в нижней полосе только главное, длинные списки кнопок идут в тексте */
+#keys{max-height:none;overflow:visible}#keys:empty{display:none}
+#keys.row{display:flex}#keys.row button{flex:1 1 auto}#keys.row .go{flex:3 1 0}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.menu .full{grid-column:1/-1}.menu .left{text-align:left}.menu small{display:block;font-size:14px;font-weight:400;color:var(--dim)}.menu .go{background:#f2a765;border-color:#f2a765;color:#2a1505}.menu .go small{color:#4a2a0c}
+.menu .full.left{display:flex;justify-content:space-between;align-items:center;gap:10px}.menu .full small{flex:none}
+@media(max-width:899px){#view{padding:0;background:var(--card)}.m{margin:0 auto;border-radius:0;padding:12px 16px}header{padding-block:8px}header b{display:none}#keys{padding-block:8px max(8px,env(safe-area-inset-bottom))}.menu{gap:7px}}
 </style></head><body>
 <aside><h1>Темы</h1><div id="tree"></div></aside>
 <main>
@@ -472,7 +478,7 @@ const status=l=>{const p=seen(l);return p.done?'пройдено':p.max>=0?L[l].
 /* ---------- Экран ---------- */
 const view=$('view');let now=-1;
 function screen(crumb,html,keys){view.onscroll=null;$('crumb').textContent=crumb;view.innerHTML=`<div class="m">${html}</div>`;link(view);view.scrollTop=0;
- const K=$('keys');K.innerHTML='';K.scrollTop=0;keys.forEach(([t,fn,c='',sub])=>{const b=document.createElement('button');b.className=c;b.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s)}b.onclick=fn;K.append(b)});tree();save()}
+ const K=$('keys'),many=keys.length>4,box=document.createElement('div');box.className='menu';K.innerHTML='';K.className=many?'row':'';keys.forEach(([t,fn,c='',sub])=>{const b=document.createElement('button');b.className=c;b.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s)}b.onclick=fn;(many&&!/nav/.test(c)?box:K).append(b)});if(many){const at=view.querySelector('#menu');at?at.replaceWith(box):view.firstChild.append(box)}tree();save()}
 function tree(){const el=$('tree');el.innerHTML='';L.forEach((x,l)=>{if(x.hide)return;if(x.b&&!L[l-1].b){const h=document.createElement('h2');h.textContent='Основы, если забыли';el.append(h)}const b=document.createElement('button'),s=document.createElement('small');b.textContent=x.n;s.textContent=status(l);b.append(s);if(now===l)b.setAttribute('aria-current','true');b.onclick=()=>open(l);el.append(b)})}
 const HOME=['Главная',home,'nav'],crumb=(l,s)=>`${L[l].n}${s?' › '+s:''}`;
 const END=l=>['‹ К теме',()=>L[l].ys?topic(l):finish(l),'nav'];
@@ -487,7 +493,7 @@ function list(){now=-1;screen('Все темы','<h2>Темы</h2><p>Новые 
 function basics(){now=-1;screen('Основы','<h2>Основы</h2><p>Короткая справка. Проходить её не обязательно, открывайте, если что-то забылось.</p>',[...L.map((x,l)=>x.b?row(x,l):0).filter(Boolean),['‹ Главная',home,'nav full']])}
 function open(l){const p=seen(l);L[l].ys?topic(l):p.done?finish(l):page(l,p.max<0?0:p.at)}
 function topic(l){now=l;const x=L[l],p=seen(l),c=x.g;
- screen(crumb(l,'Содержание'),`<h2>${x.n}</h2><p>${x.d}.</p>${cox('none')}<p>Начинаем с удара по колену, дальше цепочкой: из механизма следуют эффекты, из эффектов показания и побочные реакции, а из них выбор препарата.</p><p class="src">${x.src}</p>`,
+ screen(crumb(l,'Содержание'),`<h2>${x.n}</h2>`,
  [[p.done?'Читать заново ›':p.max>=0?'Продолжить ›':'Начать с начала ›',()=>page(l,p.done||p.max<0?0:p.at),'go full',p.done?'':status(l)],...c.map((z,j)=>[`${j+1}. ${z.n}`,()=>page(l,z.at),'full left',p.max>=z.to?'прочитано':'']),
  ['5 почему',()=>whys(l),'left',`цепочек: ${x.ys.length}`],['Жизненные кейсы',()=>kases(l),'left',`кейсов: ${x.ks.length}`],['Проверить себя',()=>quiz(l,0),'left',`вопросов: ${x.q.length}`],['Ассоциация',()=>assoc(l),'left'],HOME,...(p.done?[['Итог темы',()=>finish(l),'nav']]:[['‹ Все темы',list,'nav']])])}
 // выбор цепочки или кейса внутри темы
@@ -501,21 +507,25 @@ const block=(x,s,easy)=>`<h2>${s.h}</h2>${easy?`<p class="easy"><b>Проще.</
 // вся часть темы на одной странице; i это раздел, к которому прокрутить
 function page(l,i){now=l;const x=L[l],p=pr(l),j=partOf(l,i),z=x.g[j],n=x.g.length,last=j===n-1;p.at=i;p.max=Math.max(p.max,z.at);
  screen(crumb(l,z.n),(n>1?bar(n,j+1,`Часть ${j+1} из ${n}`)+`<p class="src">Часть ${j+1} из ${n}. ${z.n}</p>`:'')+x.t.slice(z.at,z.to+1).map((s,k)=>`<section class="part" data-i="${z.at+k}">${block(x,s)}<div class="ask"></div></section>`).join(''),
- [[last?'Понятно, к итогу ›':`Дальше: ${x.g[j+1].n} ›`,()=>{p.max=Math.max(p.max,z.to);if(last){p.done=1;finish(l)}else page(l,z.to+1)},'go full'],j?['‹ Назад',()=>page(l,x.g[j-1].at),'nav']:['‹ Все темы',list,'nav'],x.ys?['Содержание',()=>topic(l),'nav']:HOME]);
+ [...(j?[['‹ Назад',()=>page(l,x.g[j-1].at),'nav']]:x.ys?[]:[['‹ Все темы',list,'nav']]),x.ys?['Содержание',()=>topic(l),'nav']:HOME,['Ниже ↓',()=>turn(),'go']]);$('keys').className='row';
+ const btn=$('keys').lastChild,end=()=>view.scrollTop+view.clientHeight>=view.scrollHeight-12,label=()=>{btn.textContent=!end()?'Ниже ↓':last?'К итогу ›':'Дальше ›'};
+ // «Ниже»: на экран вперёд; если на экране уже начался новый раздел, ставим его заголовок наверх
+ const turn=()=>{if(end()){p.max=Math.max(p.max,z.to);if(last){p.done=1;finish(l)}else page(l,z.to+1);return}
+  const y=view.scrollTop,H=view.clientHeight,s=parts.map(e=>e.offsetTop).filter(t=>t>y+H*.45&&t<y+H).shift();view.scrollTo({top:s??y+H-50,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
  const parts=[...view.querySelectorAll('.part')];
  parts.forEach(el=>{const k=+el.dataset.i,s=x.t[k],ask=el.lastChild,add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);ask.append(b)};
   if(s.st)s.st(el.querySelector('.pic'));
   add('Объясни проще',b=>{const e=document.createElement('p');e.className='easy';e.innerHTML='<b>Проще.</b> '+s.s;ask.before(e);b.remove()});
   if(s.o)add('Напомнить основу',()=>{const y=view.scrollTop;step(s.o[0],s.o[1],0,()=>{page(l,k);view.scrollTop=y})})});
  if(i>z.at)view.scrollTop=parts[i-z.at].offsetTop-8;
- let tm;view.onscroll=()=>{const c=parts.filter(e=>e.offsetTop<=view.scrollTop+80).pop();if(c)p.at=+c.dataset.i;clearTimeout(tm);tm=setTimeout(save,300)}}
+ let tm;label();view.onscroll=()=>{label();const c=parts.filter(e=>e.offsetTop<=view.scrollTop+80).pop();if(c)p.at=+c.dataset.i;clearTimeout(tm);tm=setTimeout(save,300)}}
 // один раздел как напоминание из «почему», проверки и повтора
 function step(l,i,easy,from){now=l;const x=L[l],s=x.t[i];
  screen(crumb(l,'Напоминание'),block(x,s,easy),[['‹ Вернуться',from,'go'],easy?HOME:['Объясни проще',()=>step(l,i,1,from)],...(easy?[]:[['Главная',home,'nav full']])]);
  if(s.st)s.st(view.querySelector('.pic'))}
 function finish(l){now=l;const x=L[l],p=pr(l),last=l===L.length-1;
  if(!p.done)return x.ys?topic(l):page(l,p.at);const lastT=last||L[l+1].b||L[l+1].hide||x.b;
- screen(crumb(l,'Итог'),`<h2>${x.ys?'Итог темы':'Теперь вы знаете'}</h2><ul>${x.t.map(s=>`<li><b>${s.h}.</b> ${s.s}</li>`).join('')}</ul><p>Закрепите: сначала «5 почему», потом кейс, потом проверка.</p><p class="src">${x.src}</p>`,
+ screen(crumb(l,'Итог'),`<h2>${x.ys?'Итог темы':'Теперь вы знаете'}</h2><div id="menu"></div><ul>${x.t.map(s=>`<li><b>${s.h}.</b> ${s.s}</li>`).join('')}</ul><p>Закрепите: сначала «5 почему», потом кейс, потом проверка.</p><p class="src">${x.src}</p>`,
  [['5 почему',()=>whys(l),p.why>=5?'':'go',p.why>=5?'пройдено':''],['Жизненный кейс',()=>kases(l),p.why>=5&&!p.kase?'go':'',p.kase?'пройдено':''],['Проверить себя',()=>quiz(l,0),p.why>=5&&p.kase&&!p.quiz?'go':'',p.quiz?'пройдено':''],['Ассоциация',()=>assoc(l)],['Читать заново',()=>page(l,0)],lastT?['Все темы',list]:['Следующая тема ›',()=>open(l+1),p.why>=5&&p.kase&&p.quiz?'go':''],...(x.ys?[['Содержание',()=>topic(l),'nav'],HOME]:[['Главная',home,'nav full']])])}
 
 /* ---------- 5 почему ---------- */
