@@ -1826,7 +1826,7 @@ function drug(i,back=()=>drugsOf(cur)){const x=DR[i],nx=DR[i+1],[tu,tr,own]=DL[x
  +box('Кому нельзя',lst(x.n_)+(TOP[cur].com(x)?`<div class="note wd">${TOP[cur].com(x)}</div>`:''))
  +box('С чем не сочетать',lst(x.m))
  +box('Случай',`<div class="note wd">${x.p[0]}</div>`+qBody([x.p[1],x.p[2]]))
- +`<div class="note nb"><b>Не из книги.</b> ${x.x}</div><p class="src">Из книги: Кукес, Стародубцев, 2012, ${x.b}. Схемы условные, случай вымышлен.</p><div class="pan dp"><button class="ghost" id="dth">Теория</button><button class="ghost" id="dtk">${own.length?`Задачи: ${own.length}`:'Все задачи'}</button></div>`);noD=x.n;
+ +`<div class="note nb"><b>Не из книги.</b> ${x.x}</div><p class="src">${/^не из/.test(x.b)?'В книге этого препарата нет':'Из книги: Кукес, Стародубцев, 2012, '+x.b}. Схемы условные, случай вымышлен.</p><div class="pan dp"><button class="ghost" id="dth">Теория</button><button class="ghost" id="dtk">${own.length?`Задачи: ${own.length}`:'Все задачи'}</button></div>`);noD=x.n;
  all('section.txt>*:not(.opt):not(button),.ans',e=>link(e));on('bk',back);on('dth',()=>{chapter(tu,keep(),tr);fade()});on('dtk',()=>{drugTasks(i,keep());fade()});
  quiz([x.p[1],x.p[2]],ok=>{DS()[x.n]=ok?2:Math.max(DS()[x.n]||0,1)},()=>nx?drug(i+1,back):drugsOf(cur),nx?`Дальше: ${nx.n}`:'Все препараты')}
 
